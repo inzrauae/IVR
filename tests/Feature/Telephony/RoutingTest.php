@@ -178,6 +178,23 @@ it('provisions SIP trunks with an IP match and optional registration', function 
     expect($pbx->endpoint($id))->toBeNull();
 });
 
+it('uses the configured PJSIP transport names for trunks, such as FreePBX ones', function () {
+    config(['pbx.transports.udp' => '0.0.0.0-udp']);
+    $pbx = FakeAsterisk::install();
+    $owner = routingOwner();
+
+    $this->actingAs($owner)->post(route('trunks.store'), [
+        'name' => 'Carrier', 'host' => 'sip.carrier.test', 'port' => 5060, 'transport' => 'udp',
+        'username' => 'acct1', 'password' => 'pw-123', 'register' => true,
+        'max_channels' => 0, 'codecs' => 'ulaw,alaw', 'status' => 'active',
+    ])->assertSessionHas('success');
+
+    $id = SipTrunk::withoutGlobalScopes()->sole()->endpointId();
+
+    expect($pbx->endpoint($id)['transport'])->toBe('0.0.0.0-udp')
+        ->and($pbx->objects['registration'][$id]['transport'])->toBe('0.0.0.0-udp');
+});
+
 it('only lets ivr.publish change a live menu, and serves greetings to the PBX by token', function () {
     FakeAsterisk::install();
     Storage::fake('local');

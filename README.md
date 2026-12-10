@@ -5,6 +5,7 @@ control plane, and Asterisk as the telephony engine.
 
 - Architecture, tenancy model and phase plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Production deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- Using FreePBX as the PBX: [docs/FREEPBX.md](docs/FREEPBX.md)
 - Original product brief: `I recommend building this as a Lara.txt`
 
 ## Local setup

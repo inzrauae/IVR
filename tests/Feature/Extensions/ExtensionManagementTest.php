@@ -53,6 +53,25 @@ it('creates an extension with the next free number and provisions it on Asterisk
         ->and(AuditLog::where('action', 'extension.created')->where('organization_id', $owner->organization_id)->exists())->toBeTrue();
 });
 
+it('switches WebRTC media off on Asterisk when the web phone is turned off', function () {
+    $pbx = FakeAsterisk::install();
+    $owner = ownerOnPbx();
+    $extension = extensionFor($owner, ['number' => '101', 'webrtc_enabled' => true]);
+    ProvisionExtension::dispatchSync($extension->id);
+
+    expect($pbx->endpoint($extension->sip_username)['webrtc'])->toBe('yes');
+
+    $extension->forceFill(['webrtc_enabled' => false])->save();
+    ProvisionExtension::dispatchSync($extension->id);
+
+    // A mobile app or desk phone cannot answer DTLS/SAVPF offers, so every WebRTC option goes off.
+    expect($pbx->endpoint($extension->sip_username))
+        ->webrtc->toBe('no')
+        ->media_encryption->toBe('no')
+        ->use_avpf->toBe('no')
+        ->ice_support->toBe('no');
+});
+
 it('records a provisioning failure and succeeds on retry', function () {
     $pbx = FakeAsterisk::install();
     $pbx->failWith = 500;
@@ -247,6 +266,17 @@ it('re-syncs a PBX server after Asterisk restarts', function () {
     Queue::assertNotPushed(SyncPbxServer::class);
 
     $pbx->startupTime = '2026-10-28T09:00:00.000+0000';
+    app(PbxManager::class)->checkHealth($server->fresh());
+    Queue::assertPushed(SyncPbxServer::class, fn ($job) => $job->pbxServerId === $server->id);
+});
+
+it('re-syncs a PBX server after Asterisk reloads, as FreePBX Apply Config does', function () {
+    $pbx = FakeAsterisk::install();
+    $server = PbxServer::factory()->create();
+    app(PbxManager::class)->checkHealth($server);
+
+    Queue::fake();
+    $pbx->reloadTime = '2026-10-28T09:00:00.000+0000';
     app(PbxManager::class)->checkHealth($server->fresh());
     Queue::assertPushed(SyncPbxServer::class, fn ($job) => $job->pbxServerId === $server->id);
 });

@@ -93,9 +93,19 @@ class AsteriskDriver implements PbxDriver
             'device_state_busy_at' => '1',
         ];
 
-        if ($extension->webrtc_enabled) {
-            $endpoint['webrtc'] = 'yes';
-        }
+        // ARI updates merge into the stored object, and webrtc=yes switches on several media
+        // options at once, so turning it off must switch each of them off explicitly. Otherwise a
+        // desk phone or mobile app keeps getting WebRTC (DTLS/SAVPF) offers it cannot accept.
+        $endpoint += $extension->webrtc_enabled
+            ? ['webrtc' => 'yes']
+            : [
+                'webrtc' => 'no',
+                'media_encryption' => 'no',
+                'use_avpf' => 'no',
+                'ice_support' => 'no',
+                'media_use_received_transport' => 'no',
+                'rtcp_mux' => 'no',
+            ];
 
         // set_var may repeat; the shared dialplan reads these to keep each tenant in its own number space.
         $variables = ["CLOUDPBX_ORG={$extension->organization_id}"];
@@ -154,7 +164,7 @@ class AsteriskDriver implements PbxDriver
     {
         $id = $trunk->endpointId();
         $uri = "sip:{$trunk->host}:{$trunk->port}";
-        $transport = 'transport-'.$trunk->transport;
+        $transport = config("pbx.transports.{$trunk->transport}", 'transport-'.$trunk->transport);
         $hasAuth = filled($trunk->username);
 
         if ($hasAuth) {

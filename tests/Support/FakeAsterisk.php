@@ -22,6 +22,8 @@ class FakeAsterisk
 
     public string $startupTime = '2026-10-01T00:00:00.000+0000';
 
+    public ?string $reloadTime = null;
+
     public static function install(): self
     {
         $fake = new self;
@@ -46,7 +48,7 @@ class FakeAsterisk
         if ($path === 'asterisk/info') {
             return Http::response([
                 'system' => ['version' => '22.1.0', 'entity_id' => 'fake'],
-                'status' => ['startup_time' => $this->startupTime, 'last_reload_time' => $this->startupTime],
+                'status' => ['startup_time' => $this->startupTime, 'last_reload_time' => $this->reloadTime ?? $this->startupTime],
                 'build' => ['os' => 'Linux'],
             ]);
         }
@@ -94,6 +96,8 @@ class FakeAsterisk
                 : $field['value'];
         }
 
+        // Like Asterisk, an update merges into the existing object: fields not sent are kept.
+        $stored = [...($this->objects[$type][$id] ?? []), ...$stored];
         $this->objects[$type][$id] = $stored;
 
         return Http::response($this->fields($stored));

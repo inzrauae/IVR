@@ -30,6 +30,7 @@ class PbxManager
         $health = $this->driver($server)->health();
         $previous = $server->status;
         $previousStartup = $server->last_health_payload['details']['startup_time'] ?? null;
+        $previousReload = $server->last_health_payload['details']['last_reload_time'] ?? null;
 
         $server->forceFill([
             'status' => $health->online ? PbxServer::STATUS_ONLINE : PbxServer::STATUS_OFFLINE,
@@ -42,9 +43,12 @@ class PbxManager
         }
 
         // Dynamic PJSIP objects and globals live in Asterisk's memory, so a restart (new
-        // startup time) or a return from offline means extensions must be pushed again.
+        // startup time) or a return from offline means extensions must be pushed again. A reload
+        // (FreePBX's "Apply Config" runs one) can clear dialplan globals too, so it re-syncs as well.
         $startup = $health->details['startup_time'] ?? null;
-        $restarted = $previousStartup !== null && $startup !== null && $startup !== $previousStartup;
+        $reload = $health->details['last_reload_time'] ?? null;
+        $restarted = ($previousStartup !== null && $startup !== null && $startup !== $previousStartup)
+            || ($previousReload !== null && $reload !== null && $reload !== $previousReload);
 
         if ($health->online && ($restarted || $previous === PbxServer::STATUS_OFFLINE)) {
             SyncPbxServer::dispatch($server->id);
